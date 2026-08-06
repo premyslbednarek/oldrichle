@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oldřichle</title>
+<style>
+  :root{
+    --green:#538d4e;
+    --yellow:#b59f3b;
+    --gray:#3a3a3c;
+    --border:#3a3a3c;
+    --border-dark:#565758;
+    --key-bg:#818384;
+    --text:#d7dadc;
+    --bg:#121213;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    color:var(--text);
+    background:var(--bg);
+    display:flex;flex-direction:column;align-items:center;
+    height:100dvh;
+  }
+  header{
+    width:100%;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+    height:52px;flex:none;
+  }
+  h1{
+    margin:0;font-weight:700;font-size:32px;letter-spacing:.02em;
+  }
+  main{
+    flex:1;display:flex;flex-direction:column;align-items:center;
+    justify-content:space-between;width:100%;max-width:500px;padding:8px 8px 0;
+    overflow:hidden;
+  }
+
+  #message{
+    height:0;position:relative;width:100%;display:flex;justify-content:center;
+  }
+  #message .toast{
+    position:absolute;top:8px;background:#fff;color:#121213;
+    padding:12px 16px;border-radius:4px;font-weight:600;font-size:14px;
+    opacity:0;transition:opacity .1s;pointer-events:none;
+  }
+  #message .toast.show{opacity:1}
+
+  #board-wrap{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  #board{display:grid;grid-template-rows:repeat(6,1fr);gap:5px;padding:10px 0}
+  .row{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .tile{
+    width:clamp(40px,11.5vw,58px);aspect-ratio:1;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:clamp(1.5rem,6vw,2rem);
+    text-transform:uppercase;line-height:1;
+    border:2px solid var(--border);color:var(--text);
+    user-select:none;
+  }
+  .tile.filled{border-color:var(--border-dark);animation:pop .1s}
+  @keyframes pop{50%{transform:scale(1.08)}}
+  .tile.reveal{animation:flip .5s ease forwards}
+  @keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+  .tile.correct{background:var(--green);border-color:var(--green);color:#fff}
+  .tile.present{background:var(--yellow);border-color:var(--yellow);color:#fff}
+  .tile.absent{background:var(--gray);border-color:var(--gray);color:#fff}
+  .row.shake{animation:shake .5s}
+  @keyframes shake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}
+
+  #keyboard{width:100%;padding:8px 4px max(8px,env(safe-area-inset-bottom));flex:none}
+  .krow{display:flex;justify-content:center;gap:6px;margin:0 auto 8px;touch-action:manipulation}
+  .spacer{flex:.5}
+  .key{
+    font-family:inherit;font-weight:700;font-size:13px;text-transform:uppercase;
+    height:58px;flex:1;min-width:0;
+    border:0;border-radius:4px;background:var(--key-bg);color:var(--text);
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .key.wide{flex:1.5;font-size:12px}
+  .key.correct{background:var(--green);color:#fff}
+  .key.present{background:var(--yellow);color:#fff}
+  .key.absent{background:var(--gray);color:#fff}
+</style>
+</head>
+<body>
+<header><h1>Oldřichle</h1></header>
+<main>
+  <div id="message"></div>
+  <div id="board-wrap"><div id="board"></div></div>
+  <div id="keyboard"></div>
+</main>
+
+<script>
+(() => {
+  const ANSWER = "OLDRICH";
+  const LEN = 7, ROWS = 6;
+
+  const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z]/g,"");
+
+  const RAW = [
+    "abandon","absence","academy","account","accused","achieve","acquire","address",
+    "advance","adverse","advised","adviser","against","airline","airport","alcohol",
+    "already","amazing","amongst","analyst","ancient","another","anxiety","anymore",
+    "anytime","appears","approve","arrange","arrival","article","artwork","assault",
+    "assumed","assured","attempt","attract","auction","average","awkward","balance",
+    "bandage","banking","barrier","battery","bearing","because","bedroom","believe",
+    "beneath","benefit","besides","bicycle","biology","blanket","blessed","bombing",
+    "bracket","brigade","brother","brought","builder","burning","cabinet","capable",
+    "capital","captain","caption","capture","careful","carrier","cartoon","catalog",
+    "ceiling","central","century","ceramic","certain","chamber","channel","chapter",
+    "charged","chariot","charity","checked","chicken","citizen","clarity","classic",
+    "cleaner","cleanup","climate","closely","closest","clothes","cluster","coastal",
+    "college","combine","comfort","command","comment","company","compare","compass",
+    "compete","complex","concept","concern","concert","conduct","confirm","connect",
+    "consist","contact","contain","content","contest","context","control","convert",
+    "cooking","correct","costume","cottage","council","counter","country","courage",
+    "crucial","crystal","culture","curious","current","curtain","cushion","cutting",
+    "cycling","damaged","dancing","dealing","decided","decline","default","defence",
+    "defense","deficit","deliver","density","deposit","descend","deserve","desktop",
+    "despite","dessert","destroy","details","develop","diagram","diamond","digital",
+    "dilemma","dioxide","discuss","disease","dismiss","display","dispute","distant",
+    "diverse","divorce","dolphin","dossier","drawing","driving","dropped","dynamic",
+    "eastern","ecology","economy","edition","elderly","elegant","element","embrace",
+    "emerald","emotion","emperor","enabled","endless","engaged","enhance","enjoyed",
+    "episode","equally","essence","evening","exactly","examine","example","exhibit",
+    "expense","explain","explore","exposed","express","extract","extreme","factory",
+    "faculty","failure","fantasy","fashion","feature","federal","feeling","fiction",
+    "fifteen","fighter","finance","finding","fitness","fitting","fixture","flavour",
+    "flowing","foreign","forever","formula","fortune","forward","founder","freedom",
+    "freight","funding","furnace","further","gallery","gateway","general","genetic",
+    "genuine","gesture","giraffe","glimpse","glucose","grammar","gravity","greater",
+    "grocery","growing","gymnast","habitat","handful","hanging","harmony","harvest",
+    "heading","healthy","hearing","heavily","helpful","herself","highway","himself",
+    "history","holding","holiday","honesty","horizon","hostage","housing","however",
+    "hundred","hunting","husband","illness","imagine","immense","implied","imposed",
+    "improve","include","inflict","insight","inspire","install","instant","instead",
+    "intense","interim","involve","ironing","jealous","journal","journey","jubilee",
+    "jukebox","justice","justify","keeping","keyword","kingdom","kitchen","knowing",
+    "landing","lantern","lasting","laundry","lawsuit","leading","leaflet","learned",
+    "leather","lecture","legally","leisure","leopard","liberal","liberty","library",
+    "license","lighter","limited","listing","logical","longest","lottery","loyalty",
+    "machine","madness","magical","majesty","mankind","mansion","married","massive",
+    "mastery","maximum","meaning","measure","medical","meeting","mention","mercury",
+    "message","mileage","million","mineral","minimal","minimum","missile","mission",
+    "mistake","mixture","monarch","monitor","monster","monthly","morning","mystery",
+    "natural","neither","nervous","network","neutral","nothing","nowhere","nuclear",
+    "obesity","obscure","obvious","october","offence","offense","officer","offline",
+    "olympic","ongoing","opening","operate","opinion","opposed","optimal","organic",
+    "outcome","outdoor","outline","outlook","outrage","outside","overall","overlap",
+    "overrun","package","painful","painter","parking","partial","partner","passage",
+    "passion","passive","patient","pattern","payment","penalty","pending","penguin",
+    "pension","percent","perfect","perform","perhaps","persist","phantom","picture",
+    "pioneer","plastic","pointed","popular","portion","portray","poverty","precise",
+    "predict","premier","premium","prepare","present","prevent","preview","primary",
+    "printer","privacy","private","problem","proceed","process","produce","product",
+    "profile","program","project","promise","promote","propose","protect","protein",
+    "protest","provide","publish","pumpkin","purpose","pursuit","pyramid","quality",
+    "quantum","quarter","quickly","radical","railway","rainbow","ranking","rapidly",
+    "reactor","reading","realism","reality","realize","receipt","receive","recover",
+    "recruit","reflect","refugee","refused","regards","related","relaxed","release",
+    "reliant","relieve","remains","remnant","removal","replace","request","require",
+    "reserve","resolve","respect","respond","restore","retired","reunion","revenue",
+    "reverse","reviews","revised","rewrite","roadway","routine","running","russian",
+    "satisfy","scandal","scanner","scenery","scholar","science","scratch","seafood",
+    "seating","section","segment","seminar","senator","serious","servant","service",
+    "session","setback","setting","seventh","several","shallow","shelter","sheriff",
+    "shooter","shortly","showing","silence","similar","sincere","singing","sitting",
+    "skilled","society","soldier","somehow","someone","soprano","spatial","speaker",
+    "special","species","specify","sponsor","stadium","staging","station","staying",
+    "stemmed","storage","stories","strange","stretch","striker","student","studies",
+    "subject","success","suggest","suicide","summary","sunbeam","sunrise","support",
+    "suppose","supreme","surface","surgeon","surplus","survive","suspect","suspend",
+    "sustain","swallow","swimmer","symptom","systems","tactics","takeout","talking",
+    "teacher","teenage","telecom","tension","terrain","testing","texture","theater",
+    "therapy","thereby","thermal","thought","through","thunder","tobacco","tornado",
+    "tourism","tourist","towards","traffic","tragedy","trainer","transit","trapped",
+    "travels","treated","trigger","trouble","trustee","tuition","twisted","typical",
+    "unaware","uncover","unhappy","unicorn","uniform","unknown","unlucky","unusual",
+    "upgrade","upstart","upwards","urgency","utility","vacancy","vaccine","variety",
+    "various","vehicle","venture","version","veteran","victory","viewers","village",
+    "vintage","violent","virtual","visible","visitor","vitamin","voltage","voyager",
+    "waiting","walking","wanting","warning","warrior","wartime","washing","weather",
+    "webinar","webpage","weekend","welfare","western","whereas","whereby","whether",
+    "whisper","willing","winning","without","witness","working","workout","worried",
+    "wrestle","writing","written","yardage","younger","zealous"
+  ];
+  const DICT = new Set(RAW.map(norm).filter(w => w.length === LEN));
+  DICT.add(ANSWER);
+
+  const board = document.getElementById("board");
+  const kb = document.getElementById("keyboard");
+  const msgWrap = document.getElementById("message");
+
+  let rowIdx = 0, colIdx = 0, current = "", locked = false, grid = [];
+
+  function buildBoard(){
+    board.innerHTML = ""; grid = [];
+    for(let r=0;r<ROWS;r++){
+      const row = document.createElement("div"); row.className = "row";
+      const tiles = [];
+      for(let c=0;c<LEN;c++){
+        const t = document.createElement("div"); t.className = "tile";
+        row.appendChild(t); tiles.push(t);
+      }
+      board.appendChild(row); grid.push({row, tiles});
+    }
+  }
+
+  const KEYS = [
+    "Q W E R T Y U I O P".split(" "),
+    ["spacer",..."A S D F G H J K L".split(" "),"spacer"],
+    ["Enter",..."Z X C V B N M".split(" "),"Del"]
+  ];
+  const keyEls = {};
+  function buildKeyboard(){
+    kb.innerHTML = "";
+    KEYS.forEach(rowKeys=>{
+      const kr = document.createElement("div"); kr.className = "krow";
+      rowKeys.forEach(k=>{
+        if(k==="spacer"){ const s=document.createElement("div"); s.className="spacer"; kr.appendChild(s); return; }
+        const b = document.createElement("button");
+        b.className = "key" + (k.length>1 ? " wide" : "");
+        b.textContent = k==="Del" ? "⌫" : k;
+        b.addEventListener("click",()=>handleKey(k));
+        kr.appendChild(b);
+        if(k.length===1) keyEls[k]=b;
+      });
+      kb.appendChild(kr);
+    });
+  }
+
+  let toastTimer;
+  function toast(text){
+    msgWrap.innerHTML = "";
+    const t = document.createElement("div"); t.className = "toast"; t.textContent = text;
+    msgWrap.appendChild(t);
+    requestAnimationFrame(()=>t.classList.add("show"));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>{ t.classList.remove("show"); setTimeout(()=>t.remove(),150); }, 1500);
+  }
+
+  function handleKey(k){
+    if(locked) return;
+    if(k==="Enter") return submit();
+    if(k==="Del"){ if(colIdx>0){ colIdx--; current=current.slice(0,-1); paint(); } return; }
+    if(/^[A-Za-z]$/.test(k) && colIdx<LEN){
+      current += k.toUpperCase(); colIdx++; paint();
+    }
+  }
+
+  function paint(){
+    const tiles = grid[rowIdx].tiles;
+    for(let c=0;c<LEN;c++){
+      tiles[c].textContent = current[c] || "";
+      tiles[c].classList.toggle("filled", !!current[c]);
+    }
+  }
+
+  function submit(){
+    if(current.length < LEN){ shake(); toast("Not enough letters"); return; }
+    if(!DICT.has(current)){ shake(); toast("Not in word list"); return; }
+
+    const res = new Array(LEN).fill("absent");
+    const counts = {};
+    for(const ch of ANSWER) counts[ch] = (counts[ch]||0)+1;
+    for(let c=0;c<LEN;c++) if(current[c]===ANSWER[c]){ res[c]="correct"; counts[current[c]]--; }
+    for(let c=0;c<LEN;c++){
+      if(res[c]==="correct") continue;
+      if(counts[current[c]] > 0){ res[c]="present"; counts[current[c]]--; }
+    }
+
+    locked = true;
+    const tiles = grid[rowIdx].tiles, guess = current;
+    res.forEach((state,c)=>{
+      setTimeout(()=>{
+        tiles[c].classList.add("reveal");
+        setTimeout(()=>{ tiles[c].classList.add(state); updateKey(guess[c], state); },250);
+      }, c*250);
+    });
+
+    setTimeout(()=>{
+      if(guess===ANSWER){ toast("Splendid!"); locked=true; return; }
+      rowIdx++; colIdx=0; current="";
+      if(rowIdx>=ROWS){ toast(ANSWER); locked=true; return; }
+      locked=false;
+    }, LEN*250 + 300);
+  }
+
+  const rank = {absent:0,present:1,correct:2};
+  function updateKey(ch,state){
+    const el = keyEls[ch]; if(!el) return;
+    const cur = el.dataset.state;
+    if(!cur || rank[state] > rank[cur]){
+      el.dataset.state = state;
+      el.classList.remove("absent","present","correct");
+      el.classList.add(state);
+    }
+  }
+
+  function shake(){
+    const row = grid[rowIdx].row;
+    row.classList.add("shake");
+    setTimeout(()=>row.classList.remove("shake"),500);
+  }
+
+  document.addEventListener("keydown",e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key==="Enter") handleKey("Enter");
+    else if(e.key==="Backspace") handleKey("Del");
+    else if(/^[a-zA-Z]$/.test(e.key)) handleKey(e.key);
+  });
+
+  buildBoard();
+  buildKeyboard();
+})();
+</script>
+</body>
+</html>
